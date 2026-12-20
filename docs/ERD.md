@@ -64,6 +64,7 @@ erDiagram
     varchar_20 prod_grp
     boolean renew_yn
     boolean use_yn
+    text prod_fact
   }
   tb_rubric {
     varchar_30 rubric_id PK
@@ -160,6 +161,7 @@ erDiagram
     varchar_20 prod_grp
     boolean renew_yn
     boolean use_yn
+    text prod_fact
   }
   tb_call {
     varchar_40 call_id PK
@@ -217,6 +219,7 @@ erDiagram
     int end_ms
     text text_masked
     numeric_4_3 stt_conf
+    numeric_4_2 syl_rate
   }
   tb_stt_job {
     varchar_60 stt_job_id PK

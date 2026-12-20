@@ -91,6 +91,27 @@ public class IngestService {
         return new IngestResult(jobId, callId, mediaId, "RECEIVED", priority, false, info);
     }
 
+    /** 정규화 결과 등 파생 녹취 저장 (원본과 같은 저장소/키 규칙, 역할만 다름) */
+    @Transactional
+    public UUID storeDerived(String callId, String role, byte[] wav, Double durationSec) {
+        Map<String, Object> call = jdbc.queryForMap("SELECT call_start_at FROM tb_call WHERE call_id = ?", callId);
+        OffsetDateTime at = ((java.sql.Timestamp) call.get("call_start_at")).toInstant().atZone(KST).toOffsetDateTime();
+        String key = String.format("%s/%s/%s/%s.wav", props.prefix(), at.format(DateTimeFormatter.ofPattern("yyyy/MM/dd")), callId, role.toLowerCase());
+        for (Map<String, Object> old : jdbc.queryForList("SELECT o.media_id, o.object_key FROM tb_recording r JOIN tb_media_object o ON o.media_id = r.media_id WHERE r.call_id = ? AND r.rec_role = ?", callId, role)) {
+            jdbc.update("DELETE FROM tb_recording WHERE call_id = ? AND rec_role = ?", callId, role);
+            storage.delete((UUID) old.get("media_id"), (String) old.get("object_key"));
+            jdbc.update("DELETE FROM tb_media_object WHERE media_id = ?", old.get("media_id"));
+        }
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO tb_media_object (media_id, storage_type, bucket, object_key, content_type, byte_size, sha256, fmt, codec, sample_rate, channels, duration_sec) VALUES (?,?,?,?, 'audio/wav', ?, ?, 'wav', 'pcm_s16le', 8000, 1, ?)",
+                id, storage.type(), storage.bucket(), key, (long) wav.length, sha256(wav), durationSec);
+        storage.put(id, key, wav, "audio/wav");
+        jdbc.update("INSERT INTO tb_recording (call_id, media_id, rec_role) VALUES (?,?,?)", callId, id, role);
+        return id;
+    }
+
+    public void log(String jobId, String stage, String level, String msg, boolean pub) { log(jobId, stage, level, msg); }
+
     public Map<String, Object> job(String jobId) {
         List<Map<String, Object>> j = jdbc.queryForList("SELECT * FROM tb_ingest_job WHERE job_id = ?", jobId);
         if (j.isEmpty()) throw new IngestException(404, "작업이 없습니다.");

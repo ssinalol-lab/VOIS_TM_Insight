@@ -23,3 +23,18 @@ vois:
     gw-api-key: ${GW_API_KEY:change-me}
   seed:
     audio: ${SEED_AUDIO:true}       # 기동 시 목업 녹취(C1~C8)를 수신 API와 같은 경로로 적재
+  pipeline:
+    poll-seconds: 30                # 스케줄러 점검 주기 (실행 여부는 tb_batch_schedule 설정을 따름)
+    ffmpeg: ${FFMPEG:ffmpeg}
+    work-dir: ${WORK_DIR:/tmp/vois-work}
+  stt:
+    engine: ${STT_ENGINE:none}      # pvo | none (none이면 전사 없는 콜은 HOLD)
+    base-url: ${STT_BASE_URL:}      # PVo STT 배치 job API 주소
+    tenant-id: ${STT_TENANT:}
+    poll-ms: 2000
+    timeout-sec: 900
+  llm:
+    engine: ${LLM_ENGINE:none}      # claude | sllm | none (none이면 QA 단계에서 HOLD)
+    model: ${LLM_MODEL:claude-opus-5-5}
+    effort: ${LLM_EFFORT:medium}
+    sllm-url: ${SLLM_URL:}          # 내부 sLLM 게이트웨이 (POST /v1/generate)

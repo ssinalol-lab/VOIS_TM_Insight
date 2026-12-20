@@ -39,9 +39,4 @@ public class IngestController {
         var c = svc.content(callId, role.toUpperCase());
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(c.getKey())).body(c.getValue());
     }
-
-    @ExceptionHandler(IngestException.class)
-    public ResponseEntity<Map<String, Object>> err(IngestException e) {
-        return ResponseEntity.status(e.status()).body(Map.of("error", e.getMessage(), "status", e.status()));
-    }
 }
