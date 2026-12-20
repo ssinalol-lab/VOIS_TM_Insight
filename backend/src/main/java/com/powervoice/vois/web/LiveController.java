@@ -18,14 +18,13 @@ import java.util.regex.Pattern;
 @RestController
 @RequestMapping("/api/v1")
 public class LiveController {
-    /** 필수 안내 규칙 (상품 null = 모든 상품) */
+    /** 필수 안내 규칙 (상품 null = 모든 상품). 게시된 평가 기준 버전의 내용(tb_must_rule)을 쓴다 — 평가 기준/스크립트 관리 화면에서 바꿈 */
     record Must(String id, String nm, String prod, Pattern p) {}
-    static final List<Must> MUST = List.of(
-            new Must("REC", "통화 녹음 고지", null, Pattern.compile("녹음|녹취")),
-            new Must("INTRO", "회사/상담사 소개", null, Pattern.compile("AIG|에이아이지")),
-            new Must("ID", "본인 확인", null, Pattern.compile("본인|생년월일")),
-            new Must("WAIT", "면책/감액 기간 안내", "cancer", Pattern.compile("90일|면책|감액")),
-            new Must("WD", "청약 철회 안내", null, Pattern.compile("철회")));
+    List<Must> must() {
+        return jdbc.query("SELECT rule_id, rule_nm, prod_cd, pattern FROM tb_must_rule ORDER BY seq", (rs, i) -> {
+            Pattern p; try { p = Pattern.compile(rs.getString(4)); } catch (Exception e) { p = Pattern.compile("$^"); }
+            return new Must(rs.getString(1), rs.getString(2), rs.getString(3), p); });
+    }
     private final JdbcTemplate jdbc;
     private final AiService ai;
     private final QaService qa;
@@ -46,7 +45,7 @@ public class LiveController {
         List<Map<String, Object>> u = jdbc.queryForList("SELECT seq, speaker, text_masked FROM tb_utterance WHERE call_id = ? AND seq <= ? ORDER BY seq", callId, upto);
         List<String> bans = jdbc.queryForList("SELECT word FROM tb_banword WHERE status = '운영'", String.class);
         List<Map<String, Object>> must = new ArrayList<>();
-        for (Must m : MUST) {
+        for (Must m : must()) {
             if (m.prod() != null && !m.prod().equals(prod)) continue;
             Integer at = null;
             for (Map<String, Object> x : u) if ("AGENT".equals(x.get("speaker")) && m.p().matcher((String) x.get("text_masked")).find()) { at = (Integer) x.get("seq"); break; }

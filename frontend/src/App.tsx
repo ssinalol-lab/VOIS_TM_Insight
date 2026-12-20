@@ -17,23 +17,24 @@ import Appeals from './pages/Appeals'
 import Coverage from './pages/Coverage'
 import Live from './pages/Live'
 import LlmCompare from './pages/LlmCompare'
+import RubricAdmin from './pages/RubricAdmin'
 
 // 화면 이름은 HTML 데모와 같게
-type P = 'inbox' | 'dash' | 'review' | 'work' | 'appeal' | 'upload' | 'score' | 'live' | 'coach' | 'tutor' | 'cov' | 'my' | 'batch' | 'llm'
+type P = 'inbox' | 'dash' | 'review' | 'work' | 'appeal' | 'upload' | 'score' | 'live' | 'coach' | 'tutor' | 'cov' | 'my' | 'batch' | 'llm' | 'rub'
 const PAGES: Record<P, { to: string; nm: string }> = {
   inbox: { to: '/inbox', nm: '오늘 할 일' }, dash: { to: '/dashboard', nm: '통합 대시보드' }, review: { to: '/review', nm: '검증 대기' }, work: { to: '/calls', nm: '검증 화면' },
   appeal: { to: '/appeals', nm: '재평가 요청' }, upload: { to: '/upload', nm: '녹취 업로드 분석' }, score: { to: '/scores', nm: '상담사 스코어' },
   live: { to: '/live', nm: '실시간 상담 가이드' }, coach: { to: '/coaching', nm: '데일리 코칭' }, tutor: { to: '/tutor', nm: 'AI Tutor 연습' },
-  cov: { to: '/coverage', nm: '보장분석' }, my: { to: '/my', nm: '내 상담이력' }, batch: { to: '/batch', nm: '배치 스케줄' }, llm: { to: '/llm', nm: 'LLM 엔진 비교' },
+  cov: { to: '/coverage', nm: '보장분석' }, my: { to: '/my', nm: '내 상담이력' }, batch: { to: '/batch', nm: '배치 스케줄' }, llm: { to: '/llm', nm: 'LLM 엔진 비교' }, rub: { to: '/admin-script', nm: '평가 기준/스크립트' },
 }
 // 역할별 메뉴 4개 + 화면 안 탭 (HTML 데모 NAV2와 같은 구성, React로 옮긴 화면만)
 const NAV: Record<Role, [string, P[]][]> = {
   AGENT: [['홈', ['inbox']], ['내 상담', ['my', 'appeal', 'score']], ['실시간 상담', ['live', 'cov']], ['코칭', ['coach', 'tutor']]],
   LEADER: [['홈', ['inbox']], ['우리 팀', ['dash', 'score', 'live']], ['코칭', ['coach']], ['품질', ['appeal', 'review', 'work', 'upload']]],
-  QA: [['홈', ['inbox', 'dash']], ['검증', ['review', 'work', 'upload', 'appeal']], ['모니터링', ['score', 'live']], ['시스템', ['batch', 'llm']]],
+  QA: [['홈', ['inbox', 'dash']], ['검증', ['review', 'work', 'upload', 'appeal']], ['모니터링', ['score', 'live']], ['기준 관리', ['rub', 'batch', 'llm']]],
   CENTER: [['홈', ['inbox', 'dash']], ['성과 분석', ['score']], ['코칭', ['coach']], ['품질', ['review', 'work', 'appeal', 'live']]],
   PARTNER: [['홈', ['inbox', 'dash']], ['검증', ['review', 'work']], ['성과 분석', ['score']]],
-  SYSADMIN: [['시스템', ['batch', 'llm']], ['전체 화면', ['dash', 'review', 'work', 'upload']]],
+  SYSADMIN: [['시스템', ['batch', 'llm']], ['기준 관리', ['rub']], ['전체 화면', ['dash', 'review', 'work', 'upload']]],
 }
 const pageOf = (path: string): P | undefined => (Object.keys(PAGES) as P[]).find(k => path === PAGES[k].to || (k === 'work' && path.startsWith('/calls/')))
 
@@ -86,6 +87,7 @@ export default function App() {
               <Route path="/coverage" element={R('cov', <Coverage user={user} />)} />
               <Route path="/live" element={R('live', <Live user={user} />)} />
               <Route path="/llm" element={R('llm', <LlmCompare user={user} />)} />
+              <Route path="/admin-script" element={R('rub', <RubricAdmin user={user} />)} />
               <Route path="*" element={<Navigate to={home(user)} replace />} />
             </Routes>
             <p className="note">VOIS# TM Insight (Powervoice, AIG손해보험 제안용) / 고객, 상담사, 콜, 성과 수치는 가상 데이터이고, 평가 결과는 실제 AI 분석 결과입니다.</p>
