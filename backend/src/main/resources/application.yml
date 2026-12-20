@@ -1,0 +1,25 @@
+spring:
+  application.name: vois-tm-insight
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/vois}
+    username: ${DB_USER:vois}
+    password: ${DB_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  servlet.multipart:
+    max-file-size: 200MB
+    max-request-size: 210MB
+server.port: ${PORT:8080}
+vois:
+  storage:
+    type: ${STORAGE_TYPE:db}        # db | s3  (DB 저장 → S3로 바꿀 때 이 값만 변경)
+    key-prefix: calls
+    s3:
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:ap-northeast-2}
+      endpoint: ${S3_ENDPOINT:}     # MinIO 등 S3 호환 스토리지일 때
+  ingest:
+    gw-api-key: ${GW_API_KEY:change-me}
+  seed:
+    audio: ${SEED_AUDIO:true}       # 기동 시 목업 녹취(C1~C8)를 수신 API와 같은 경로로 적재
