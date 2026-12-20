@@ -12,15 +12,33 @@ class H(http.server.BaseHTTPRequestHandler):
             m=re.search(rb'name="options".*?\r\n\r\n(\{.*?\})\r\n',body,re.S); opt=json.loads(m.group(1))
             jid='stt-'+uuid.uuid4().hex[:8]; JOBS[jid]={'opt':opt,'polls':0,'wavlen':len(body)}
             return self._j(200,{'job_id':jid,'status':'queued'})
-        if self.path=='/v1/generate':
-            p=json.loads(body)['prompt']; out=p[p.index('[출력]'):]
+        if self.path in ('/v1/generate','/v1/chat/completions'):
+            chat=self.path.endswith('completions'); j=json.loads(body)
+            p=j['messages'][0]['content'] if chat else j['prompt']
+            def out_(t):
+                if chat: return self._j(200,{'choices':[{'message':{'role':'assistant','content':t},'finish_reason':'stop'}]})
+                return self._j(200,{'text':t})
+            m=re.search(r'\[용도\] (\S+(?: \S+)?)',p); kind=m.group(1) if m else ''
+            other={'데일리 코칭':{'headline':'mock 코칭','strengths':['mock 잘한 점'],'focus':[{'point':'mock 개선','why':'mock 근거','say':'mock 멘트'}],'practice':'mock 연습'},
+                   'AI Tutor':None,'보장분석 설명':{'explain':'mock 설명','proposals':[{'prod_cd':'cancer','why':'mock','premium':'청약시스템 계산'}],'compare':'mock','caution':'mock'},
+                   '실시간 상담':{'kms':['K01','K02'],'say':'mock 추천 멘트','warn':'','emotion':'보통'}}
+            if kind.startswith('AI Tutor'):
+                r={'AI Tutor 시나리오':{'title':'mock 시나리오','customer':{'age':45,'sex':'남','persona':'mock','concern':'mock','objection':'mock'},'goal':'mock','must':['면책 안내'],'opening':'여보세요?'},
+                   'AI Tutor 고객':{'reply':'mock 고객 답','mood':'보통','hint':'mock 힌트','end':False},
+                   'AI Tutor 평가':{'score':77,'good':['mock'],'improve':['mock'],'must':[{'item':'면책 안내','done':False}],'tip':'mock'}}
+                head=p.split('\n',1)[0]
+                key='AI Tutor 시나리오' if '시나리오' in head else 'AI Tutor 고객' if '고객' in head else 'AI Tutor 평가'
+                return out_(json.dumps(r[key],ensure_ascii=False))
+            for k,v in other.items():
+                if v and kind.startswith(k.split()[0]): return out_(json.dumps(v,ensure_ascii=False))
+            out=p[p.index('[출력]'):]
             items=[]
             for im in re.finditer(r'\{"id":"([^"]+)","checks":\[(.*?)\],"conf":0\}',out):
-                items.append({'id':im.group(1),'conf':80,'checks':[{'id':c,'v':'Y','ev':[0],'note':'mock'} for c in re.findall(r'\{"id":"([^"]+)","v"',im.group(2))]})
+                items.append({'id':im.group(1),'conf':80,'checks':[{'id':c,'v':('P' if chat and (len(im.group(1)+c)%3==0) else 'Y'),'ev':[0],'note':'mock'} for c in re.findall(r'\{"id":"([^"]+)","v"',im.group(2))]})
             r={'items':items,'pii':[],'summary':'mock 요약','outcome':'보류','reason':'mock','risks':[],'coach':[],'conf':80,
                'cust':{'persona':'mock','interest':['보장'],'pain':[],'objection':[],'drop':{'i':-1,'why':''}},
                'ans':{'prod':'미확인','prem':'미확인','disc':'미확인','pi':'미확인','mk':'미확인','ev':{}},'fut':{'kind':'계약','lv':'mid','why':'mock'}}
-            return self._j(200,{'text':'```json\n'+json.dumps(r,ensure_ascii=False)+'\n```'})
+            return out_(json.dumps(r,ensure_ascii=False))
         self._j(404,{})
     def do_GET(self):
         jid=self.path.rsplit('/',1)[-1]; j=JOBS.get(jid)

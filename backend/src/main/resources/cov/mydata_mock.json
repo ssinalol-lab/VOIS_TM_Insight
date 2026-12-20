@@ -1,0 +1,303 @@
+{
+ "note": "보장분석 가상 응답 (마이데이터 보험 표준 API 형식, 가상 회사/가상 고객). 구축 시 MydataGateway를 실제 HTTP 구현으로 교체",
+ "codes": {
+  "CAN_DX": "일반암 진단비",
+  "STR_DX": "뇌혈관(뇌졸중) 진단비",
+  "HRT_DX": "심장(급성심근경색증) 진단비",
+  "INJ_DX": "상해 진단비(부위별)",
+  "INJ_DIS": "상해 후유장해",
+  "MED_RE": "실손 의료비",
+  "DTH": "사망 보장",
+  "DRV": "운전자 비용"
+ },
+ "std": {
+  "~49": {
+   "CAN_DX": 20000000,
+   "STR_DX": 10000000,
+   "HRT_DX": 10000000,
+   "INJ_DX": 1,
+   "MED_RE": 1,
+   "DTH": 100000000
+  },
+  "50~64": {
+   "CAN_DX": 20000000,
+   "STR_DX": 10000000,
+   "HRT_DX": 10000000,
+   "INJ_DX": 1,
+   "MED_RE": 1,
+   "DTH": 50000000
+  },
+  "65~": {
+   "CAN_DX": 10000000,
+   "STR_DX": 10000000,
+   "HRT_DX": 10000000,
+   "INJ_DX": 1,
+   "MED_RE": 1,
+   "DTH": 0
+  }
+ },
+ "policies": {
+  "K1": [
+   {
+    "org": "X001",
+    "insurer": "가상 A손해보험",
+    "insu_num": "A-****-0412",
+    "prod_name": "A 실손의료보험",
+    "insu_type": "실손",
+    "insu_status": "02",
+    "issue_date": "20190312",
+    "exp_date": "20990312",
+    "pay_amt": 38200,
+    "is_renewable": true,
+    "contracts": [
+     {
+      "contract_name": "실손 의료비",
+      "std_code": "MED_RE",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   },
+   {
+    "org": "X002",
+    "insurer": "가상 B생명",
+    "insu_num": "B-****-7781",
+    "prod_name": "B 종신보험",
+    "insu_type": "종신",
+    "insu_status": "02",
+    "issue_date": "20150820",
+    "exp_date": "20990820",
+    "pay_amt": 112000,
+    "is_renewable": false,
+    "contracts": [
+     {
+      "contract_name": "사망 보장",
+      "std_code": "DTH",
+      "contract_status": "02",
+      "contract_face_amt": 100000000
+     },
+     {
+      "contract_name": "일반암 진단비",
+      "std_code": "CAN_DX",
+      "contract_status": "02",
+      "contract_face_amt": 10000000
+     }
+    ]
+   },
+   {
+    "org": "X003",
+    "insurer": "가상 C손해보험",
+    "insu_num": "C-****-2290",
+    "prod_name": "C 운전자보험",
+    "insu_type": "운전자",
+    "insu_status": "02",
+    "issue_date": "20220105",
+    "exp_date": "20420105",
+    "pay_amt": 14500,
+    "is_renewable": false,
+    "contracts": [
+     {
+      "contract_name": "운전자 비용",
+      "std_code": "DRV",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   }
+  ],
+  "K2": [
+   {
+    "org": "X001",
+    "insurer": "가상 A손해보험",
+    "insu_num": "A-****-1183",
+    "prod_name": "A 실손의료보험",
+    "insu_type": "실손",
+    "insu_status": "02",
+    "issue_date": "20170403",
+    "exp_date": "20990403",
+    "pay_amt": 61500,
+    "is_renewable": true,
+    "contracts": [
+     {
+      "contract_name": "실손 의료비",
+      "std_code": "MED_RE",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   },
+   {
+    "org": "X004",
+    "insurer": "가상 D손해보험",
+    "insu_num": "D-****-5530",
+    "prod_name": "D 암보험 (10년 갱신)",
+    "insu_type": "암",
+    "insu_status": "02",
+    "issue_date": "20170115",
+    "exp_date": "20270115",
+    "pay_amt": 42800,
+    "is_renewable": true,
+    "contracts": [
+     {
+      "contract_name": "일반암 진단비",
+      "std_code": "CAN_DX",
+      "contract_status": "02",
+      "contract_face_amt": 30000000
+     }
+    ]
+   }
+  ],
+  "K3": [
+   {
+    "org": "X003",
+    "insurer": "가상 C손해보험",
+    "insu_num": "C-****-9902",
+    "prod_name": "C 상해보험",
+    "insu_type": "상해",
+    "insu_status": "02",
+    "issue_date": "20170210",
+    "exp_date": "20270210",
+    "pay_amt": 23100,
+    "is_renewable": false,
+    "contracts": [
+     {
+      "contract_name": "상해 후유장해",
+      "std_code": "INJ_DIS",
+      "contract_status": "02",
+      "contract_face_amt": 30000000
+     },
+     {
+      "contract_name": "상해 진단비(부위별)",
+      "std_code": "INJ_DX",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   }
+  ],
+  "K4": [
+   {
+    "org": "X003",
+    "insurer": "가상 C손해보험",
+    "insu_num": "C-****-6617",
+    "prod_name": "C 운전자보험",
+    "insu_type": "운전자",
+    "insu_status": "02",
+    "issue_date": "20240601",
+    "exp_date": "20440601",
+    "pay_amt": 12900,
+    "is_renewable": false,
+    "contracts": [
+     {
+      "contract_name": "운전자 비용",
+      "std_code": "DRV",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   }
+  ],
+  "K5": [
+   {
+    "org": "X001",
+    "insurer": "가상 A손해보험",
+    "insu_num": "A-****-3375",
+    "prod_name": "A 실손의료보험",
+    "insu_type": "실손",
+    "insu_status": "02",
+    "issue_date": "20180711",
+    "exp_date": "20990711",
+    "pay_amt": 44300,
+    "is_renewable": true,
+    "contracts": [
+     {
+      "contract_name": "실손 의료비",
+      "std_code": "MED_RE",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     }
+    ]
+   },
+   {
+    "org": "X004",
+    "insurer": "가상 D손해보험",
+    "insu_num": "D-****-1204",
+    "prod_name": "D 건강보험",
+    "insu_type": "건강",
+    "insu_status": "02",
+    "issue_date": "20200301",
+    "exp_date": "20400301",
+    "pay_amt": 58600,
+    "is_renewable": false,
+    "contracts": [
+     {
+      "contract_name": "일반암 진단비",
+      "std_code": "CAN_DX",
+      "contract_status": "02",
+      "contract_face_amt": 20000000
+     },
+     {
+      "contract_name": "뇌혈관(뇌졸중) 진단비",
+      "std_code": "STR_DX",
+      "contract_status": "02",
+      "contract_face_amt": 20000000
+     },
+     {
+      "contract_name": "심장(급성심근경색증) 진단비",
+      "std_code": "HRT_DX",
+      "contract_status": "02",
+      "contract_face_amt": 20000000
+     }
+    ]
+   },
+   {
+    "org": "X003",
+    "insurer": "가상 C손해보험",
+    "insu_num": "C-****-4410",
+    "prod_name": "C 상해보험",
+    "insu_type": "상해",
+    "insu_status": "02",
+    "issue_date": "20210915",
+    "exp_date": "20310915",
+    "pay_amt": 19800,
+    "is_renewable": true,
+    "contracts": [
+     {
+      "contract_name": "상해 진단비(부위별)",
+      "std_code": "INJ_DX",
+      "contract_status": "02",
+      "contract_face_amt": 1
+     },
+     {
+      "contract_name": "상해 후유장해",
+      "std_code": "INJ_DIS",
+      "contract_status": "02",
+      "contract_face_amt": 50000000
+     }
+    ]
+   }
+  ]
+ },
+ "aigCoverages": {
+  "cancer": [
+   "CAN_DX",
+   "STR_DX",
+   "HRT_DX"
+  ],
+  "pa": [
+   "INJ_DX",
+   "INJ_DIS"
+  ],
+  "silver": [
+   "CAN_DX",
+   "STR_DX",
+   "HRT_DX",
+   "INJ_DX"
+  ],
+  "dental": [
+   "CAN_DX",
+   "STR_DX",
+   "HRT_DX"
+  ]
+ }
+}

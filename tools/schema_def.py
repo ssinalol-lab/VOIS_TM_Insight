@@ -446,6 +446,19 @@ elapsed_ms int NULL | 소요
 req_summary jsonb NULL | 요청 요약 (개인정보 제외)
 err_msg varchar(500) NULL | 오류
 {R}''',idx=[('ix_api_target','target, created_at')])
+T('tb_llm_compare','공통','LLM 엔진 비교 실행 (V4, AI 평가 결과는 바꾸지 않음)',f'''
+run_id varchar(40) PK | 실행 ID
+engine_a varchar(60) | 엔진 A (이름 + 모델)
+engine_b varchar(60) | 엔진 B
+split_a boolean DEF=false | A 항목별 분할 호출
+split_b boolean DEF=false | B 항목별 분할 호출
+call_ids text[] | 비교 콜
+status varchar(10) DEF='RUNNING' | RUNNING / DONE / FAILED
+summary jsonb NULL | 판정 일치율, 중대 항목 일치율, 점수 차이, 확정 판정 대비 일치율
+detail jsonb NULL | 콜별 점수/다른 판정
+created_by varchar(50) NULL | 실행자
+created_at timestamptz DEF=now() | 실행 시각
+done_at timestamptz NULL | 완료 시각''')
 T('tb_audit_log','공통','감사 로그',f'''
 audit_id bigserial PK | ID
 at timestamptz DEF=now() | 시각
