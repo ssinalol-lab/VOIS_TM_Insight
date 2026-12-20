@@ -14,11 +14,13 @@ export default function CallReview({ user }: { user: User }) {
   const [cur, setCur] = useState(-1)
   const [hl, setHl] = useState<number[]>([])
   const [edit, setEdit] = useState<{ itemId: string; checkId: string; verdict: string; reason: string } | null>(null)
+  const [ap, setAp] = useState<{ itemId: string; checkId: string; want: string; reason: string; evidence: number[] } | null>(null)
   const au = useRef<HTMLAudioElement>(null)
   const nav = useNavigate()
   const load = () => api('/calls/' + callId).then(setC).catch(e => setErr(e.message))
   useEffect(() => { load() }, [callId])
   const canEdit = CAN_EDIT.includes(user.role_cd)
+  const mine = user.role_cd === 'AGENT' && c?.agent_id === user.agent_id
 
   const seek = (seq: number) => {
     const u = c.utterances.find((x: any) => x.seq === seq)
@@ -44,6 +46,7 @@ export default function CallReview({ user }: { user: User }) {
         {canEdit && c.utterances.length > 0 && <button onClick={() => run(() => api(`/calls/${callId}/evaluate`, { method: 'POST' }), 'AI 평가를 마쳤습니다.')}>{e ? 'AI 다시 평가' : 'AI 평가 실행'}</button>}
         {canEdit && e && !c.review && <button className="pri" onClick={() => run(() => api(`/calls/${callId}/review`, { body: { result: 'CONFIRMED' } }), '검증을 확정했습니다.')}>검증 확정</button>}
         {c.review && <span className="tag">확정 {c.review.reviewed_by}</span>}
+        {mine && e && <button onClick={() => run(() => api(`/calls/${callId}/ack`, { method: 'POST' }), '평가를 확인했습니다 (이의 없음).')}>평가 확인 (이의 없음)</button>}
       </div>
       {err && <p className="err">{err}</p>}{msg && <p className="ok">{msg}</p>}
       {c.data_src === 'MOCK' && <p className="muted">목업 콜입니다. 녹취와 전사가 없어 AI 평가를 할 수 없습니다.</p>}
@@ -78,6 +81,12 @@ export default function CallReview({ user }: { user: User }) {
                         {k.note && <small className="note">{k.note}</small>}
                         {k.evidence.length > 0 && <small> 근거 {k.evidence.map((s: number) => <a key={s} onClick={() => { setHl(k.evidence); seek(s) }}>#{s}</a>)}</small>}</span>
                       {canEdit && !c.review && !editing && <button className="link" onClick={() => setEdit({ itemId: it.item_id, checkId: k.check_id, verdict: v, reason: '' })}>조정</button>}
+                      {mine && ['N', 'P'].includes(v) && !(ap && ap.checkId === k.check_id && ap.itemId === it.item_id) && <button className="link" onClick={() => setAp({ itemId: it.item_id, checkId: k.check_id, want: 'Y', reason: '', evidence: k.evidence })}>이의 있음: 재평가 요청</button>}
+                      {ap && ap.itemId === it.item_id && ap.checkId === k.check_id && <div className="adj">
+                        <select value={ap.want} onChange={x => setAp({ ...ap, want: x.target.value })}><option value="Y">이행</option><option value="P">부분</option></select>
+                        <input placeholder="이의 사유 (필수)" value={ap.reason} onChange={x => setAp({ ...ap, reason: x.target.value })} />
+                        <button className="pri" onClick={() => run(() => api('/appeals', { body: { callId, ...ap } }), '재평가를 요청했습니다. 팀장 재평가로 넘어갑니다.').then(ok => ok && setAp(null))}>요청</button>
+                        <button className="link" onClick={() => setAp(null)}>취소</button></div>}
                       {editing && <div className="adj">
                         <select value={edit.verdict} onChange={x => setEdit({ ...edit, verdict: x.target.value })}>{Object.keys(VN).map(o => <option key={o} value={o}>{VN[o]}</option>)}</select>
                         <input placeholder="수정 사유 (필수)" value={edit.reason} onChange={x => setEdit({ ...edit, reason: x.target.value })} />

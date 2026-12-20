@@ -764,6 +764,20 @@ erDiagram
     varchar_500 err_msg
     timestamptz created_at
   }
+  tb_llm_compare {
+    varchar_40 run_id PK
+    varchar_60 engine_a
+    varchar_60 engine_b
+    boolean split_a
+    boolean split_b
+    text call_ids
+    varchar_10 status
+    jsonb summary
+    jsonb detail
+    varchar_50 created_by
+    timestamptz created_at
+    timestamptz done_at
+  }
   tb_audit_log {
     bigserial audit_id PK
     timestamptz at

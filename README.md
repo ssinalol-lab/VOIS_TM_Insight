@@ -51,7 +51,9 @@ RECEIVED → 입력 판단(스테레오/모노, 상관도/무음 채널) → ffm
 | 환경 변수 | 값 |
 |---|---|
 | `STT_ENGINE` / `STT_BASE_URL` / `STT_TENANT` | `pvo` + PVo STT 주소 (없으면 STT 단계 HOLD) |
-| `LLM_ENGINE` | `claude` (ANTHROPIC_API_KEY 필요, 모델 `LLM_MODEL` 기본 claude-opus-5-5) / `sllm` (`SLLM_URL`, POST /v1/generate) / `none` |
+| `LLM_ENGINE` | `claude` (ANTHROPIC_API_KEY 필요, 모델 `LLM_MODEL` 기본 claude-opus-5-5) / `vllm` (구축형 자체 LLM) / `sllm` (`SLLM_URL`, POST /v1/generate) / `none` |
+| `VLLM_URL` / `VLLM_MODEL` / `VLLM_API_KEY` | vLLM 등 OpenAI 호환 서버 (POST /v1/chat/completions, JSON 강제 출력). 기본 모델 `google/gemma-4-26B-A4B-it` |
+| `LLM_QA_SPLIT` | `none` 한 번에 / `item` 평가 항목별로 나눠 호출 후 합침 (작은 자체 LLM 권장) |
 | `FFMPEG` | ffmpeg 경로 (ffprobe는 같은 폴더) |
 
 ### 배치 스케줄 API (화면: 시스템 관리 > 배치 스케줄)
@@ -77,9 +79,34 @@ STT_ENGINE=pvo STT_BASE_URL=http://127.0.0.1:9901 LLM_ENGINE=sllm SLLM_URL=http:
   DB_URL=jdbc:postgresql://localhost:5432/vois GW_API_KEY=testkey java -jar backend/target/vois-tm-insight-0.1.0.jar
 ```
 
+## 구축형 자체 LLM (예: Gemma 4 26B)
+
+화면과 DB는 엔진과 무관하고, 모든 AI 기능(QA 분석, AI Tutor, 데일리 코칭, 보장분석 설명, 실시간 추천)이 같은 LLM 어댑터를 씁니다.
+
+```bash
+# 예: vLLM 서버
+vllm serve google/gemma-4-26B-A4B-it --max-model-len 32768
+LLM_ENGINE=vllm VLLM_URL=http://llm-host:8000 LLM_QA_SPLIT=item java -jar ...
+```
+
+**LLM 비교** 화면(`/llm`, QA/시스템 관리자): 같은 콜을 두 엔진(예: claude vs vllm)으로 판정해 체크 포인트 일치율, 중대 항목 일치율, 평균 점수 차이를 냅니다. 검증 확정 콜은 사람이 확정한 판정을 정답으로 두고 엔진별 정답 일치율도 계산합니다. 결과는 `tb_llm_compare`에만 저장됩니다. 비교하려면 두 엔진을 함께 설정합니다 (claude는 ANTHROPIC_API_KEY, vllm은 VLLM_URL).
+
 ## 웹 화면 (React, `frontend/`)
 
-Vite + React 19 + TypeScript. 1차 이관 화면: 로그인(역할 → 센터 → 팀 → 사용자), 검증 대기, 검증(녹취 재생 + 전사 동기화, 체크 포인트별 AI 판정/근거, 평가자 조정 사유 필수, 확정), 내 상담이력, 녹취 파일 분석(업로드 → GW 수신과 같은 큐), 배치 스케줄.
+Vite + React 19 + TypeScript. 역할별 메뉴(QA/센터장/팀장/상담사/협력사/시스템 관리자).
+
+| 화면 | 내용 |
+|---|---|
+| 로그인 | 역할 → 센터 → 팀 → 사용자 (SSO/MFA 연동 전 시연용) |
+| 대시보드 / 스코어 | 목업 표시값 + 실제 AI 평가 합산, 위험 이슈, 점수 분포, 팀 현황 / 상담사 QA(+실제 평가 수), 전환/철회/유지/후속 계약율 |
+| 검증 대기 / 검증 | 실제 분석 콜 먼저 / 녹취 재생 + 전사 동기화, 체크 포인트별 AI 판정과 근거, 평가자 조정(사유 필수), 확정 |
+| 내 상담이력 | 상담사 본인 콜, 기준 점수 미달 표시, 콜 상세에서 평가 확인 또는 '이의 있음: 재평가 요청' |
+| 재평가 요청 | 상담사 요청 → 팀장 재평가(3일) → 반려 시 QA 재평가 1회(5일, 최종), 반영 시 점수 재계산 |
+| 데일리 코칭 | 전날까지의 AI 평가(조정 반영)로 AI 작성, 상담사 확인 |
+| AI Tutor | 시나리오 생성(상품 기준 + 승인된 우수 사례) → 고객 역할 대화(텍스트/브라우저 음성) → 평가 |
+| 보장분석 | 조회 동의 → 마이데이터 게이트웨이(지금은 가상 응답 `MockMydataGateway`) → 공백 계산(규칙) → AI 설명/제안(해지 권유 금지) → 셀프 URL 7일, 만기/갱신 알림 |
+| 실시간 상담 (2단계) | 통화 중 콜 전사를 실제 시간 순서로 재생, 필수 안내 점검/금지어 알림(규칙), 추천 지식/멘트(AI, 아래로 누적), 종료 시 AI QA |
+| 녹취 파일 분석 / 배치 스케줄 / LLM 비교 | 업로드 → 같은 큐 / 스케줄 설정 / 엔진 비교 |
 
 ```bash
 cd frontend && npm install
@@ -87,4 +114,4 @@ npm run dev          # http://localhost:5173 , /api 는 localhost:8080 으로 �
 npm run build        # dist/ → backend/src/main/resources/static 에 복사하면 Spring Boot 한 서버로 서비스
 ```
 
-화면용 API: `GET /api/v1/login/options`, `POST /login`, `GET /review-queue`, `GET /calls/{id}`, `POST /calls/{id}/evaluate|adjust|review`, `GET /agents/{id}/calls`, `POST /uploads`, `GET /agents`, `GET /products`.
+화면용 API(`/api/v1`): login, review-queue, calls/{id}(evaluate/adjust/review/ack), agents, uploads, dashboard, scores, appeals, coaching/daily, tutor/sessions, coverage, live, kms, llm/compare.

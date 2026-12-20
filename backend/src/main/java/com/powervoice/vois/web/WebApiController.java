@@ -130,12 +130,9 @@ public class WebApiController {
         String item = b.get("itemId"), chk = b.get("checkId"), to = b.get("verdict"), reason = Objects.toString(b.get("reason"), "").trim();
         if (!V.contains(to)) throw new IngestException(400, "판정은 Y/P/N/NA 중 하나입니다.");
         if (reason.isEmpty()) throw new IngestException(400, "수정 사유를 입력하세요.");
-        List<String> ai = jdbc.queryForList("SELECT verdict FROM tb_ai_eval_check WHERE call_id = ? AND item_id = ? AND check_id = ?", String.class, callId, item, chk);
-        if (ai.isEmpty()) throw new IngestException(404, "AI 평가 결과가 없습니다.");
-        String from = jdbc.queryForList("SELECT to_verdict FROM tb_qa_adjust WHERE call_id = ? AND item_id = ? AND check_id = ? AND current_yn ORDER BY adjusted_at DESC LIMIT 1", String.class, callId, item, chk).stream().findFirst().orElse(ai.get(0));
-        jdbc.update("UPDATE tb_qa_adjust SET current_yn = false WHERE call_id = ? AND item_id = ? AND check_id = ? AND current_yn", callId, item, chk);
-        jdbc.update("INSERT INTO tb_qa_adjust (call_id, item_id, check_id, from_verdict, to_verdict, reason, src, adjusted_by, current_yn) VALUES (?,?,?,?,?,?, 'QA', ?, true)", callId, item, chk, from, to, reason, user);
-        double s = qa.rescore(callId);
+        String from = Optional.ofNullable(jdbc.queryForList("SELECT to_verdict FROM tb_qa_adjust WHERE call_id = ? AND item_id = ? AND check_id = ? AND current_yn ORDER BY adjusted_at DESC LIMIT 1", String.class, callId, item, chk).stream().findFirst()
+                .orElse(jdbc.queryForList("SELECT verdict FROM tb_ai_eval_check WHERE call_id = ? AND item_id = ? AND check_id = ?", String.class, callId, item, chk).stream().findFirst().orElse(null))).orElseThrow(() -> new IngestException(404, "AI 평가 결과가 없습니다."));
+        double s = qa.adjust(callId, item, chk, to, reason, "QA", null, user);
         audit(user, role, "평가 조정", callId + " " + item + "/" + chk + " " + from + " → " + to + " / " + reason);
         return Map.of("callId", callId, "score", s);
     }

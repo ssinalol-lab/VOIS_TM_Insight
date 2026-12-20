@@ -20,7 +20,38 @@ public class QaService {
     private final JdbcTemplate jdbc;
     private final ObjectMapper om;
     private final LlmConfig.LlmRouter llm;
-    public QaService(JdbcTemplate jdbc, ObjectMapper om, LlmConfig.LlmRouter llm) { this.jdbc = jdbc; this.om = om; this.llm = llm; }
+    private final boolean split;
+    public QaService(JdbcTemplate jdbc, ObjectMapper om, LlmConfig.LlmRouter llm, PipelineProperties props) {
+        this.jdbc = jdbc; this.om = om; this.llm = llm;
+        this.split = props.llm() != null && "item".equalsIgnoreCase(props.llm().qaSplit());
+    }
+
+    /**
+     * LLM 판정 JSON. split=false: 한 번에 / true: 평가 항목별로 나눠 호출 후 합치고, 요약/고객 정보는 따로 한 번.
+     * 작은 자체 LLM(Gemma 등)에서 한 번에 체크 포인트 수십 개를 판정하면 흔들리므로 분할을 쓴다.
+     */
+    public JsonNode infer(LlmClient c, String callId, boolean split) throws Exception {
+        long t0 = System.currentTimeMillis();
+        try {
+            JsonNode L;
+            if (!split) L = parseJson(c.complete(callId, prompt(callId)));
+            else {
+                String rid = rubricIdFor(jdbc.queryForObject("SELECT call_type FROM tb_call WHERE call_id = ?", String.class, callId));
+                ObjectNode o = (ObjectNode) parseJson(c.complete(callId, prompt(callId, "", true)));
+                var items = o.putArray("items");
+                for (Item i : rubric(rid)) {
+                    JsonNode r = parseJson(c.complete(callId, prompt(callId, i.id(), false)));
+                    JsonNode it = find(r.path("items"), i.id());
+                    if (it.isMissingNode() && r.path("items").size() == 1) it = r.path("items").get(0);
+                    if (!it.isMissingNode()) items.add(it);
+                }
+                o.put("split", true);
+                L = o;
+            }
+            apiLog(c, callId, System.currentTimeMillis() - t0, 200, null);
+            return L;
+        } catch (Exception e) { apiLog(c, callId, System.currentTimeMillis() - t0, 500, e.getMessage()); throw e; }
+    }
 
     public boolean available() { return llm.client() != null; }
 
@@ -43,7 +74,13 @@ public class QaService {
                 "NONSUB".equals(callType) ? "NONSUB" : "SUB");
     }
 
-    public String prompt(String callId) {
+    public String prompt(String callId) { return prompt(callId, null, true); }
+
+    /**
+     * onlyItem: null = 모든 항목, "" = 항목 없음(요약/고객 정보만), 그 외 = 해당 항목만 (항목별 분할 호출, 작은 자체 LLM용).
+     * meta: 요약/고객 프로필/답변/전망 출력 포함 여부
+     */
+    public String prompt(String callId, String onlyItem, boolean meta) {
         Map<String, Object> c = jdbc.queryForMap("SELECT c.call_type, c.cust_age, c.rec_layout, p.prod_nm, p.prod_fact FROM tb_call c LEFT JOIN tb_product p ON p.prod_cd = c.prod_cd WHERE c.call_id = ?", callId);
         String rid = rubricIdFor((String) c.get("call_type"));
         String rnm = jdbc.queryForObject("SELECT rubric_nm FROM tb_rubric WHERE rubric_id = ?", String.class, rid);
@@ -59,8 +96,9 @@ public class QaService {
           .append("\n- 상담사 평균 발화 속도: ").append(avg > 0 ? String.format("%.2f", avg) : "측정 불가").append(" 음절/초 (녹취에서 측정)\n\n");
         sb.append("[상품 기준 정보] (AIG 홈페이지 공시 기준)\n").append(Objects.toString(c.get("prod_fact"), "-"))
           .append("\n공통: 전화 청약은 증권 받은 날부터 15일, 청약일부터 30일 이내 철회 가능. 만 65세 이상 고객은 청약일부터 45일 이내 철회 가능. 개인(신용)정보 동의는 수집/이용, 조회, 제공, 민감정보 처리 4개 항목. 마케팅 활용 동의는 선택.\n\n");
-        List<Item> R = rubric(rid);
-        sb.append("[평가 기준] ").append(rnm).append('\n');
+        List<Item> R = new ArrayList<>(rubric(rid));
+        if (onlyItem != null) R.removeIf(i -> !i.id().equals(onlyItem));
+        if (!R.isEmpty()) sb.append("[평가 기준] ").append(rnm).append('\n');
         for (Item i : R) {
             sb.append("- 항목 ").append(i.id()).append(" | ").append(i.nm()).append(" | 근거: ").append(i.basis()).append(i.crit() ? " | 중대 항목" : "").append('\n');
             for (Check k : i.checks()) sb.append("  - ").append(k.id()).append(": ").append(k.nm()).append(" (").append(fmt(k.pts())).append("점)\n");
@@ -84,14 +122,18 @@ public class QaService {
             if ("AGENT".equals(x.get("speaker")) && x.get("syl_rate") != null) sb.append(" [").append(x.get("syl_rate")).append("음절/초]");
             sb.append(": ").append(x.get("text_masked")).append('\n');
         }
-        sb.append("\n[출력] 다른 글 없이 JSON 하나만:\n{\"items\":[");
+        sb.append("\n[출력] 다른 글 없이 JSON 하나만:\n{");
+        if (!R.isEmpty()) sb.append("\"items\":[");
         for (int a = 0; a < R.size(); a++) {
             Item i = R.get(a); if (a > 0) sb.append(',');
             sb.append("{\"id\":\"").append(i.id()).append("\",\"checks\":[");
             for (int b = 0; b < i.checks().size(); b++) { if (b > 0) sb.append(','); sb.append("{\"id\":\"").append(i.checks().get(b).id()).append("\",\"v\":\"Y|P|N|NA 중 하나\",\"ev\":[],\"note\":\"\"}"); }
             sb.append("],\"conf\":0}");
         }
-        sb.append("],\"pii\":[],\"summary\":\"통화 요약 2문장\",\"outcome\":\"청약|미청약|보류\",\"reason\":\"청약 또는 미청약 결정 요인 한 문장\",\"risks\":[\"위험 이슈\"],\"coach\":[\"상담사 코칭 포인트\"],\"conf\":0,")
+        if (!R.isEmpty()) sb.append("]");
+        if (!meta) return sb.append("}\n").toString();
+        if (!R.isEmpty()) sb.append(',');
+        sb.append("\"pii\":[],\"summary\":\"통화 요약 2문장\",\"outcome\":\"청약|미청약|보류\",\"reason\":\"청약 또는 미청약 결정 요인 한 문장\",\"risks\":[\"위험 이슈\"],\"coach\":[\"상담사 코칭 포인트\"],\"conf\":0,")
           .append("\"cust\":{\"persona\":\"고객 한 줄 묘사 (나이대, 상황, 성향. 이름 등 개인정보 제외)\",\"interest\":[\"관심사\"],\"pain\":[\"페인포인트/걱정\"],\"objection\":[\"거절 사유/우려\"],\"drop\":{\"i\":-1,\"why\":\"\"}},")
           .append("\"ans\":{\"prod\":\"고객이 청약하기로 한 상품명 (없으면 미확인)\",\"prem\":\"월 보험료 숫자(원) 또는 미확인\",\"disc\":\"모두 아니오|예 있음|미확인\",\"pi\":\"동의|거부|미확인\",\"mk\":\"동의|거부|미확인\",\"ev\":{\"prod\":[],\"prem\":[],\"disc\":[],\"pi\":[],\"mk\":[]}},")
           .append("\"fut\":{\"kind\":\"청약 콜이면 유지, 미청약 콜이면 계약\",\"lv\":\"high|mid|low\",\"why\":\"근거 한 문장\"}}\n")
@@ -103,13 +145,7 @@ public class QaService {
     @Transactional
     public double evaluate(String callId) throws Exception {
         if (llm.client() == null) throw new HoldException("LLM 엔진이 설정되지 않았습니다 (vois.llm.engine=claude|sllm)");
-        String p = prompt(callId);
-        long t0 = System.currentTimeMillis();
-        String text;
-        try { text = llm.client().complete(callId, p); }
-        catch (Exception e) { apiLog(callId, System.currentTimeMillis() - t0, 500, e.getMessage()); throw e; }
-        apiLog(callId, System.currentTimeMillis() - t0, 200, null);
-        JsonNode L = parseJson(text);
+        JsonNode L = infer(llm.client(), callId, split);
         if (!L.path("items").isArray()) throw new IllegalStateException("AI 응답 형식 오류 (items 없음)");
         String rid = rubricIdFor(jdbc.queryForObject("SELECT call_type FROM tb_call WHERE call_id = ?", String.class, callId));
         int nU = jdbc.queryForObject("SELECT COUNT(*) FROM tb_utterance WHERE call_id = ?", Integer.class, callId);
@@ -159,6 +195,18 @@ public class QaService {
         return rescore(callId);
     }
 
+    /** 사람 조정 (평가자 조정 / 재평가 반영 공통). 원판정은 보존하고 현재 조정만 바꾼 뒤 점수 재계산 */
+    @Transactional
+    public double adjust(String callId, String item, String chk, String to, String reason, String src, String appealId, String user) {
+        List<String> ai = jdbc.queryForList("SELECT verdict FROM tb_ai_eval_check WHERE call_id = ? AND item_id = ? AND check_id = ?", String.class, callId, item, chk);
+        if (ai.isEmpty()) throw new IllegalArgumentException("AI 평가 결과가 없습니다.");
+        String from = jdbc.queryForList("SELECT to_verdict FROM tb_qa_adjust WHERE call_id = ? AND item_id = ? AND check_id = ? AND current_yn ORDER BY adjusted_at DESC LIMIT 1", String.class, callId, item, chk).stream().findFirst().orElse(ai.get(0));
+        jdbc.update("UPDATE tb_qa_adjust SET current_yn = false WHERE call_id = ? AND item_id = ? AND check_id = ? AND current_yn", callId, item, chk);
+        jdbc.update("INSERT INTO tb_qa_adjust (call_id, item_id, check_id, from_verdict, to_verdict, reason, src, appeal_id, adjusted_by, current_yn) VALUES (?,?,?,?,?,?,?,?,?, true)",
+                callId, item, chk, from, to, reason, src, appealId, user);
+        return rescore(callId);
+    }
+
     /** AI 원판정 + 현재 유효한 사람 조정 → 점수/대표 위험 항목을 tb_call 에 반영 */
     public double rescore(String callId) {
         String rid = jdbc.queryForObject("SELECT rubric_id FROM tb_ai_eval WHERE call_id = ?", String.class, callId);
@@ -183,7 +231,7 @@ public class QaService {
         if (a < 0 || b <= a) throw new IllegalStateException("AI 응답에서 JSON을 찾지 못했습니다");
         return om.readTree(t.substring(a, b + 1));
     }
-    private static JsonNode find(JsonNode arr, String id) {
+    static JsonNode find(JsonNode arr, String id) {
         for (JsonNode n : arr) if (id.equals(n.path("id").asText())) return n;
         return com.fasterxml.jackson.databind.node.MissingNode.getInstance();
     }
@@ -191,8 +239,8 @@ public class QaService {
     private static int clamp(int v) { return Math.max(5, Math.min(99, v)); }
     private static String trim(String s, int n) { return s == null ? null : s.length() > n ? s.substring(0, n) : s; }
     private static String fmt(double v) { return v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v); }
-    private void apiLog(String callId, long ms, int code, String err) {
+    private void apiLog(LlmClient c, String callId, long ms, int code, String err) {
         jdbc.update("INSERT INTO tb_api_call_log (target, endpoint, call_id, status_code, elapsed_ms, err_msg) VALUES ('LLM',?,?,?,?,?)",
-                llm.client().engine() + " " + llm.client().model(), callId, code, (int) ms, err == null ? null : trim(err, 500));
+                "QA " + c.engine() + " " + c.model(), callId, code, (int) ms, err == null ? null : trim(err, 500));
     }
 }

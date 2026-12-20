@@ -34,7 +34,11 @@ vois:
     poll-ms: 2000
     timeout-sec: 900
   llm:
-    engine: ${LLM_ENGINE:none}      # claude | sllm | none (none이면 QA 단계에서 HOLD)
+    engine: ${LLM_ENGINE:none}      # claude | vllm | sllm | none (none이면 QA 단계에서 HOLD)
     model: ${LLM_MODEL:claude-opus-5-5}
     effort: ${LLM_EFFORT:medium}
     sllm-url: ${SLLM_URL:}          # 내부 sLLM 게이트웨이 (POST /v1/generate)
+    vllm-url: ${VLLM_URL:}          # 구축형 자체 LLM, vLLM 등 OpenAI 호환 서버 (POST /v1/chat/completions)
+    vllm-model: ${VLLM_MODEL:google/gemma-4-26B-A4B-it}
+    api-key: ${VLLM_API_KEY:}
+    qa-split: ${LLM_QA_SPLIT:none}  # none: 한 번에 / item: 평가 항목별 분할 호출 (작은 자체 LLM 권장)
