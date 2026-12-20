@@ -22,7 +22,7 @@ public class LlmConfig {
         Map<String, LlmClient> m = new LinkedHashMap<>();
         var l = p.llm();
         String claudeModel = l.model() != null && l.model().startsWith("claude") ? l.model() : "claude-opus-5-5";
-        if ("claude".equalsIgnoreCase(l.engine()) || System.getenv("ANTHROPIC_API_KEY") != null) m.put("claude", new ClaudeLlmClient(claudeModel, l.effort()));
+        if ("claude".equalsIgnoreCase(l.engine()) || (System.getenv("ANTHROPIC_API_KEY") != null && !System.getenv("ANTHROPIC_API_KEY").isBlank())) m.put("claude", new ClaudeLlmClient(claudeModel, l.effort()));
         if (l.vllmUrl() != null && !l.vllmUrl().isBlank()) m.put("vllm", new OpenAiCompatLlmClient(l.vllmUrl(), l.vllmModel() == null ? "google/gemma-4-26B-A4B-it" : l.vllmModel(), l.apiKey(), om));
         if (l.sllmUrl() != null && !l.sllmUrl().isBlank()) m.put("sllm", new SllmLlmClient(l.sllmUrl(), l.model(), om));
         return new LlmRegistry(m);

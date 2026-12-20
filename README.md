@@ -5,6 +5,28 @@
 - `tools/` 스키마/시드/명세서 생성 스크립트 (schema_def.py 하나를 고치면 SQL, 명세서, ERD를 다시 만듦)
 - `frontend/` React (다음 단계)
 
+
+## 내 PC에서 실행 (Windows / Mac)
+
+**방법 1. Docker (권장, 설치 프로그램 2개)**
+
+1. [Docker Desktop](https://www.docker.com/products/docker-desktop/)과 [Git](https://git-scm.com/download/win)을 설치하고 Docker Desktop을 실행해 둡니다.
+2. PowerShell에서:
+   ```powershell
+   git clone https://github.com/ssinalol-lab/VOIS_TM_Insight.git
+   cd VOIS_TM_Insight
+   copy .env.example .env
+   docker compose up -d --build
+   ```
+3. 처음 빌드는 몇 분 걸립니다. 끝나면 브라우저에서 http://localhost:8080 → 로그인 화면에서 역할을 골라 들어갑니다.
+
+- 엔진이 없으면 녹취는 수신만 되고 STT/AI 단계는 '보류'로 기다립니다. 흐름 전체를 보려면 `.env`에서 '시험용 가짜 엔진' 4줄의 `#`을 지우고 `docker compose --profile mock up -d --build` 로 실행합니다 (가짜 결과이므로 시연용 평가로 쓰지 않음).
+- Claude: `.env`에 `LLM_ENGINE=claude`, `ANTHROPIC_API_KEY=...` / Gemma(vLLM): `LLM_ENGINE=vllm`, `VLLM_URL=...`, `LLM_QA_SPLIT=item`. 바꾼 뒤 `docker compose up -d`.
+- 끄기: `docker compose down` (DB까지 지우려면 `docker compose down -v`). 최신 코드 받기: `git pull` 후 `docker compose up -d --build`.
+
+**방법 2. 직접 설치 (개발용)**: JDK 21, Maven 3.9, Node.js 22, PostgreSQL 16, ffmpeg 설치 → DB `vois` 생성 →
+`cd backend && mvn -DskipTests package && java -jar target/vois-tm-insight-0.1.0.jar` (환경 변수 `DB_URL=jdbc:postgresql://localhost:5432/vois`, `DB_USER`, `DB_PASSWORD`) → 다른 창에서 `cd frontend && npm install && npm run dev` → http://localhost:5173
+
 ## 실행
 
 ```bash

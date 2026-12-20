@@ -1,0 +1,46 @@
+# 실행: docker compose up -d --build   → 브라우저 http://localhost:8080
+# 시험용 가짜 엔진까지: docker compose --profile mock up -d --build (아래 app 의 STT/LLM 주석 참고)
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: vois
+      POSTGRES_USER: vois
+      POSTGRES_PASSWORD: vois
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+    ports: [ "5432:5432" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U vois -d vois" ]
+      interval: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    ports: [ "8080:8080" ]
+    env_file: [ { path: .env, required: false } ]   # 키/주소는 .env 에 (저장소에 올리지 않음)
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/vois
+      DB_USER: vois
+      DB_PASSWORD: vois
+      GW_API_KEY: ${GW_API_KEY:-change-me}
+      # 엔진: none 이면 녹취는 수신만 되고 STT/QA 단계에서 보류(HOLD)
+      STT_ENGINE: ${STT_ENGINE:-none}          # pvo
+      STT_BASE_URL: ${STT_BASE_URL:-}
+      LLM_ENGINE: ${LLM_ENGINE:-none}          # claude | vllm | sllm
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      VLLM_URL: ${VLLM_URL:-}
+      VLLM_MODEL: ${VLLM_MODEL:-google/gemma-4-26B-A4B-it}
+      SLLM_URL: ${SLLM_URL:-}
+      LLM_QA_SPLIT: ${LLM_QA_SPLIT:-none}
+
+  mock:   # 시험용 가짜 STT/LLM (결과는 실제 평가가 아님)
+    profiles: [ "mock" ]
+    image: python:3.12-slim
+    volumes: [ "./tools/mock_engines.py:/mock.py:ro" ]
+    environment: { MOCK_HOST: 0.0.0.0 }
+    command: [ "python", "-I", "/mock.py", "9901" ]
+
+volumes:
+  pgdata:

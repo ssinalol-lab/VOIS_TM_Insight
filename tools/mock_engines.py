@@ -52,4 +52,5 @@ class H(http.server.BaseHTTPRequestHandler):
         else:
             seg=[{'start':0.2+i*2,'end':1.8+i*2,'speaker':'','text':'채널 발화 시험 문장 번호 %d 입니다 고객님'%i} for i in range(3)]
         self._j(200,{'job_id':jid,'status':'done','segments':seg})
-http.server.ThreadingHTTPServer(('127.0.0.1',int(sys.argv[1])),H).serve_forever()
+import os
+http.server.ThreadingHTTPServer((os.environ.get('MOCK_HOST','127.0.0.1'),int(sys.argv[1])),H).serve_forever()
