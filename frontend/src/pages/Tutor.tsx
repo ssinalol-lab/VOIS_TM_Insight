@@ -32,14 +32,14 @@ export default function Tutor({ user }: { user: User }) {
   if (!agentId) return <p className="muted">상담사 계정으로 로그인하세요.</p>
   return (
     <section>
-      <div className="bar"><h2>AI Tutor</h2>
+      <div className="ph"><h2>AI Tutor 연습</h2>
         <select value={prod} onChange={e => setProd(e.target.value)}>{prods.map(p => <option key={p.prod_cd} value={p.prod_cd}>{p.prod_nm}</option>)}</select>
         <input placeholder="고객 페르소나/난이도 (비우면 자동)" value={persona} onChange={e => setPersona(e.target.value)} style={{ width: 280 }} />
         <button className="pri" onClick={() => go(() => api('/tutor/sessions', { body: { agentId, prodCd: prod, persona, mode: tts ? 'VOICE' : 'TEXT' } }))}>새 시나리오 (AI)</button>
-        <label className="chk"><input type="checkbox" checked={tts} onChange={e => { setTts(e.target.checked); localStorage.setItem('vois_txm', e.target.checked ? 'voice' : 'text') }} /> 음성 대화</label></div>
+        <label className="chkl"><input type="checkbox" checked={tts} onChange={e => { setTts(e.target.checked); localStorage.setItem('vois_txm', e.target.checked ? 'voice' : 'text') }} /> 음성 대화</label></div>
       {err && <p className="err">{err}</p>}
       {sc && <div className="split">
-        <div className="pane">
+        <div className="card pane">
           <div className="tx">{turns.map((t, i) => <div key={i} className={`ut ${t.who === 'AGENT' ? 'ag' : 'cu'}`}><small>{t.who === 'AGENT' ? '나' : '고객'}{t.mood ? ` / ${t.mood}` : ''}</small>{t.text}{t.hint && <small className="note">힌트: {t.hint}</small>}</div>)}<div ref={end} /></div>
           {s.score == null && <div className="form">
             <input style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && !e.nativeEvent.isComposing && send()} placeholder="상담사로서 말할 내용" />
@@ -47,7 +47,7 @@ export default function Tutor({ user }: { user: User }) {
             <button className="pri" onClick={send}>보내기</button>
             <button onClick={() => go(() => api(`/tutor/sessions/${s.session_id}/finish`, { method: 'POST' }))}>끝내고 평가</button></div>}
         </div>
-        <div className="pane">
+        <div className="card pane">
           <h3>{sc.title}</h3>
           <p>고객: {sc.customer?.age}세 {sc.customer?.sex} / {sc.customer?.persona}</p>
           <p className="muted">걱정: {sc.customer?.concern} / 거절: {sc.customer?.objection}</p>

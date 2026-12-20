@@ -23,7 +23,7 @@ export default function Coverage({ user }: { user: User }) {
   const A = snap?.ai_result ? JSON.parse(snap.ai_result) : null
   return (
     <section>
-      <div className="bar"><h2>보장분석</h2>
+      <div className="ph"><h2>보장분석</h2>
         <select value={cid} onChange={e => setCid(e.target.value)}>{custs.map(c => <option key={c.cust_id} value={c.cust_id}>{c.cust_id} {c.cust_label}</option>)}</select>
         <span className="muted">연동: {d.gateway === 'MOCK' ? '가상 응답 (구축 시 마이데이터/AIG API로 교체)' : d.gateway}</span><span className="sp" />
         {!d.consent ? <button className="pri" onClick={() => act('consent', '동의 기록 중')}>고객 조회 동의 받기</button>
@@ -32,17 +32,17 @@ export default function Coverage({ user }: { user: User }) {
         {snap && <button onClick={() => act('link', 'URL 만드는 중')}>셀프 URL 보내기</button>}</div>
       {wait && <p className="muted">⏳ {wait}…</p>}{err && <p className="err">{err}</p>}
       {snap && <div className="split">
-        <div className="pane">
+        <div className="card pane">
           <h3>가입 보험 {pol.length}건 <small className="muted">{fmtDt(snap.created_at)} 조회</small></h3>
-          <table className="grid"><thead><tr><th>보험사</th><th>상품</th><th>기간</th><th>월 보험료</th><th>담보</th></tr></thead>
+          <table className="tbl stack"><thead><tr><th>보험사</th><th>상품</th><th>기간</th><th>월 보험료</th><th>담보</th></tr></thead>
             <tbody>{pol.map((p: any) => <tr key={p.no}><td>{p.insurer}</td><td>{p.prod}{p.renew && <span className="tag">갱신형</span>}</td><td>{p.start} ~ {p.end}</td><td className="num">{p.pay.toLocaleString()}원</td>
               <td>{p.cov.map((c: any) => `${c.name} ${won(c.amt)}`).join(', ')}</td></tr>)}</tbody></table>
           <h3>보장 공백 (권장 기준 대비)</h3>
-          <table className="grid"><thead><tr><th>보장</th><th>현재</th><th>권장</th><th>상태</th></tr></thead>
+          <table className="tbl stack"><thead><tr><th>보장</th><th>현재</th><th>권장</th><th>상태</th></tr></thead>
             <tbody>{gaps.map((g: any) => <tr key={g.k}><td>{g.name}</td><td>{won(g.amt)}</td><td>{won(g.need)}</td><td><span className={'tag ' + ST[g.st]}>{g.st}</span></td></tr>)}</tbody></table>
           <p className="muted">권장 기준은 연령대별 예시 값이며 관리자 설정(cov.std)에서 바꿉니다. 공백 판정은 규칙으로 계산합니다.</p>
         </div>
-        <div className="pane">
+        <div className="card pane">
           {A ? <><h3>AI 설명</h3><p>{A.explain}</p>
             <h3>AIG 상품 제안</h3><ul>{(A.proposals || []).map((p: any, i: number) => <li key={i}><b>{p.prod_cd}</b> {p.why} <small className="muted">보험료: {p.premium}</small></li>)}</ul>
             <p><b>기존 보험과 비교</b> {A.compare}</p><p className="risk">{A.caution}</p>
@@ -52,9 +52,9 @@ export default function Coverage({ user }: { user: User }) {
         </div>
       </div>}
       <div className="split">
-        <div className="pane"><h3>90일 내 만기/갱신</h3><ul className="log">{ren.map((r, i) => <li key={i}>{r.cust_id} {r.prod} {r.kind} {r.end} (D-{r.days})</li>)}{ren.length === 0 && <li className="muted">조회한 고객 중 없음</li>}</ul></div>
-        <div className="pane"><details><summary>API 연동 규격과 호출 로그</summary>
-          <table className="grid"><tbody>{eps.map(e => <tr key={e.path}><td>{e.m}</td><td>{e.path}</td><td>{e.nm}</td><td className="muted">{e.src}</td></tr>)}</tbody></table>
+        <div className="card pane"><h3>90일 내 만기/갱신</h3><ul className="log">{ren.map((r, i) => <li key={i}>{r.cust_id} {r.prod} {r.kind} {r.end} (D-{r.days})</li>)}{ren.length === 0 && <li className="muted">조회한 고객 중 없음</li>}</ul></div>
+        <div className="card pane"><details><summary>API 연동 규격과 호출 로그</summary>
+          <table className="tbl stack"><tbody>{eps.map(e => <tr key={e.path}><td>{e.m}</td><td>{e.path}</td><td>{e.nm}</td><td className="muted">{e.src}</td></tr>)}</tbody></table>
           <ul className="log">{d.apiLog.map((l: any, i: number) => <li key={i}>{fmtDt(l.created_at)} {l.endpoint} {l.status_code} {l.elapsed_ms}ms</li>)}</ul></details></div>
       </div>
     </section>

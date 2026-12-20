@@ -29,7 +29,7 @@ export default function Upload({ user }: { user: User }) {
   }
   return (
     <section>
-      <div className="bar"><h2>녹취 파일 분석</h2><span className="muted">wav / mp3 / m4a / ogg / flac / webm, 스테레오/모노 자동 판단</span></div>
+      <div className="ph"><h2>녹취 업로드 분석</h2><span className="muted">wav / mp3 / m4a / ogg / flac / webm, 스테레오/모노 자동 판단</span></div>
       <div className="card form">
         <input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" onChange={e => setFile(e.target.files?.[0] || null)} />
         <label>상담사 <select value={f.agentId} onChange={e => setF({ ...f, agentId: e.target.value })}>{agents.map(a => <option key={a.agent_id} value={a.agent_id}>{a.display_nm} ({a.team_nm})</option>)}</select></label>
@@ -41,7 +41,7 @@ export default function Upload({ user }: { user: User }) {
         <p className="muted">올린 파일은 배치 스케줄의 수시 처리 주기에 맞춰 처리됩니다. 바로 처리하려면 시스템 관리자가 배치 스케줄에서 '지금 실행'을 누릅니다.</p>
       </div>
       <h3>최근 처리 작업</h3>
-      <table className="grid"><thead><tr><th>콜 ID</th><th>경로</th><th>상태</th><th>단계</th><th>수신</th><th>처리 시간</th><th>점수</th><th>오류</th></tr></thead>
+      <table className="tbl stack"><thead><tr><th>콜 ID</th><th>경로</th><th>상태</th><th>단계</th><th>수신</th><th>처리 시간</th><th>점수</th><th>오류</th></tr></thead>
         <tbody>{jobs.map(j => <tr key={j.job_id}><td><Link to={'/calls/' + j.call_id}>{j.call_id}</Link></td><td>{j.channel === 'GW' ? '녹취 연동' : '파일 분석'}</td>
           <td className={'st ' + j.status}>{ST[j.status] || j.status}</td><td>{j.stage}</td><td>{fmtDt(j.received_at)}</td>
           <td className="num">{j.elapsed_ms ? (j.elapsed_ms / 1000).toFixed(1) + '초' : ''}</td><td className="num">{j.score}</td><td className="muted">{j.err_msg}</td></tr>)}</tbody></table>
