@@ -26,7 +26,7 @@ export default function BatchSchedule({ user }: { user: User }) {
   const t5 = (v: string) => (v || '').slice(0, 5)
   return (
     <section>
-      <div className="bar"><h2>배치 스케줄</h2>
+      <div className="ph"><h2>배치 스케줄</h2>
         <span className={'tag ' + (s.active_yn ? '' : 'warn')}>{s.active_yn ? '운영 중' : '일시 정지'}</span>
         {!admin && <span className="muted">조회 전용 (변경은 시스템 관리자)</span>}<span className="sp" />
         {admin && <button onClick={() => act(() => api('/batch/run', { method: 'POST' }), '수동 실행을 요청했습니다. 다음 점검 주기에 대기 작업을 처리합니다.')}>지금 실행</button>}
@@ -48,7 +48,7 @@ export default function BatchSchedule({ user }: { user: User }) {
       </div>}
       <h3>변경 이력</h3>
       <ul className="log">{s.hist.map((h: any, i: number) => <li key={i}>{fmtDt(h.changed_at)} {h.changed_by}: {h.diff} / 사유: {h.reason}</li>)}{s.hist.length === 0 && <li className="muted">없음</li>}</ul>
-      {q && <><h3>최근 작업</h3><table className="grid"><thead><tr><th>콜 ID</th><th>경로</th><th>우선순위</th><th>상태</th><th>단계</th><th>재시도</th><th>수신</th><th>오류</th></tr></thead>
+      {q && <><h3>최근 작업</h3><table className="tbl stack"><thead><tr><th>콜 ID</th><th>경로</th><th>우선순위</th><th>상태</th><th>단계</th><th>재시도</th><th>수신</th><th>오류</th></tr></thead>
         <tbody>{q.jobs.slice(0, 30).map((j: any) => <tr key={j.job_id}><td>{j.call_id}</td><td>{j.channel}</td><td>{j.priority}</td><td className={'st ' + j.status}>{j.status}</td><td>{j.stage}</td><td>{j.retry_cnt}</td><td>{fmtDt(j.received_at)}</td>
           <td className="muted">{j.err_msg}{admin && ['FAILED', 'HOLD'].includes(j.status) && <button className="link" onClick={() => act(() => api(`/batch/jobs/${j.job_id}/retry`, { method: 'POST' }), '다시 넣었습니다.')}>재처리</button>}</td></tr>)}</tbody></table></>}
     </section>

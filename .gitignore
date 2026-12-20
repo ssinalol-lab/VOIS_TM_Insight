@@ -8,3 +8,4 @@ node_modules/
 *.iml
 dist/
 !.env.example
+*.tsbuildinfo

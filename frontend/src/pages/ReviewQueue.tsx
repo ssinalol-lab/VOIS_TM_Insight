@@ -16,12 +16,12 @@ export default function ReviewQueue({ user }: { user: User }) {
   const list = rows.filter(r => f === 'all' || (f === 'real' ? r.data_src !== 'MOCK' : f === 'risk' ? !!r.risk_nm : r.elder_yn))
   return (
     <section>
-      <div className="bar"><h2>검증 대기</h2><span className="muted">{list.length}건</span>
+      <div className="ph"><h2>검증 대기</h2><span className="muted">{list.length}건</span>
         <div className="chips">{([['all', '전체'], ['real', '실제 분석'], ['risk', '위험 이슈'], ['elder', '고령자']] as const).map(([k, n]) => <button key={k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>{n}</button>)}</div>
-        {user.team_id && <label className="chk"><input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} /> 우리 팀만</label>}
+        {user.team_id && <label className="chkl"><input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} /> 우리 팀만</label>}
       </div>
       {err && <p className="err">{err}</p>}
-      <table className="grid">
+      <table className="tbl stack">
         <thead><tr><th>콜 ID</th><th>구분</th><th>상담사</th><th>상품</th><th>유형</th><th>통화 시각</th><th>점수</th><th>위험 항목</th><th>신뢰도</th></tr></thead>
         <tbody>{list.map(r => (
           <tr key={r.call_id} onClick={() => nav('/calls/' + r.call_id)} className={r.data_src !== 'MOCK' ? 'real' : ''}>

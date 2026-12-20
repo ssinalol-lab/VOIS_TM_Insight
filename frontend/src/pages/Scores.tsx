@@ -15,10 +15,10 @@ export default function Scores({ user }: { user: User }) {
   const list = useMemo(() => rows.filter(r => (!center || r.center_id === center) && (!team || r.team_id === team)).sort((a, b) => Number(b[sort] ?? -1) - Number(a[sort] ?? -1)), [rows, center, team, sort])
   return (
     <section>
-      <div className="bar"><h2>상담사 스코어</h2><span className="muted">{list.length}명</span>
+      <div className="ph"><h2>상담사 스코어</h2><span className="muted">{list.length}명</span>
         <select value={center} onChange={e => { setCenter(e.target.value); setTeam('') }}><option value="">전체 센터</option>{centers.map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}</select>
         <select value={team} onChange={e => setTeam(e.target.value)}><option value="">전체 팀</option>{teams.map(([id, nm]) => <option key={id} value={id}>{nm}</option>)}</select></div>
-      <table className="grid"><thead><tr><th>#</th><th>상담사</th><th>팀</th>{COLS.map(([k, nm]) => <th key={k} onClick={() => setSort(k)} className="sortable">{nm}{sort === k && ' ▼'}</th>)}</tr></thead>
+      <table className="tbl stack"><thead><tr><th>#</th><th>상담사</th><th>팀</th>{COLS.map(([k, nm]) => <th key={k} onClick={() => setSort(k)} className="sortable">{nm}{sort === k && ' ▼'}</th>)}</tr></thead>
         <tbody>{list.map((r, i) => <tr key={r.agent_id} className={r.agent_id === user.agent_id ? 'real' : ''}><td>{i + 1}</td><td>{r.agent_nm}</td><td>{r.team_nm}</td>
           <td className="num">{r.qa_blend}{r.real_n > 0 && <small className="tag">+{r.real_n}</small>}</td><td className="num">{r.conv_rate}%</td><td className="num">{r.wd_rate}%</td>
           <td className="num">{r.keep_rate}%</td><td className="num">{r.later_rate}%</td><td className="num">{r.eff_score}</td></tr>)}</tbody></table>

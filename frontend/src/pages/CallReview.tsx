@@ -40,7 +40,7 @@ export default function CallReview({ user }: { user: User }) {
   const hasAudio = c.recordings.some((r: any) => r.rec_role === 'ORIGINAL')
   return (
     <section>
-      <div className="bar"><button className="link" onClick={() => nav(-1)}>← 이전 화면으로 돌아가기</button>
+      <div className="ph"><button className="link" onClick={() => nav(-1)}>← 이전 화면으로 돌아가기</button>
         <h2>{c.call_id}</h2><span className="muted">{c.agent_nm} / {c.team_nm} / {c.prod_nm} / {c.call_type === 'SUB' ? '청약' : '미청약'} / {fmtDt(c.call_start_at)} / {c.rec_layout || ''}</span>
         <span className="sp" />
         {canEdit && c.utterances.length > 0 && <button onClick={() => run(() => api(`/calls/${callId}/evaluate`, { method: 'POST' }), 'AI 평가를 마쳤습니다.')}>{e ? 'AI 다시 평가' : 'AI 평가 실행'}</button>}
@@ -51,7 +51,7 @@ export default function CallReview({ user }: { user: User }) {
       {err && <p className="err">{err}</p>}{msg && <p className="ok">{msg}</p>}
       {c.data_src === 'MOCK' && <p className="muted">목업 콜입니다. 녹취와 전사가 없어 AI 평가를 할 수 없습니다.</p>}
       <div className="split">
-        <div className="pane">
+        <div className="card pane">
           {hasAudio && <audio ref={au} controls preload="metadata" src={`/api/v1/calls/${callId}/recordings/ORIGINAL/content`} onTimeUpdate={onTime} />}
           <div className="tx">{c.utterances.length === 0 && <p className="muted">전사가 없습니다. 배치 처리(STT) 상태를 확인하세요.</p>}
             {c.utterances.map((u: any) => (
@@ -62,7 +62,7 @@ export default function CallReview({ user }: { user: User }) {
           {c.jobLog.length > 0 && <details><summary>처리 이력 ({c.jobs[0]?.status})</summary>
             <ul className="log">{c.jobLog.map((l: any, i: number) => <li key={i} className={l.level}>{fmtDt(l.at)} [{l.stage}] {l.msg}</li>)}</ul></details>}
         </div>
-        <div className="pane">
+        <div className="card pane">
           {!e && <p className="muted">AI 평가 결과가 없습니다.</p>}
           {e && <>
             <div className="score"><b>{c.score}</b>점 <small>AI 원점수 {e.ai_total} / 신뢰도 {e.conf} / {e.engine} {e.model}</small></div>
