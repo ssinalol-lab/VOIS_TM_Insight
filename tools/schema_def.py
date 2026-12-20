@@ -48,7 +48,8 @@ prod_cd varchar(20) PK | 상품 코드 (cancer, pa, dental, silver)
 prod_nm varchar(100) | 상품명
 prod_grp varchar(20) | 상품군 (암/상해/간편건강/간편)
 renew_yn boolean DEF=true | 갱신형 여부
-use_yn boolean DEF=true | 사용 여부''')
+use_yn boolean DEF=true | 사용 여부
+prod_fact text NULL | AI 평가 프롬프트용 상품 기준 정보 (공시 기준, V3)''')
 T('tb_rubric','기준 정보','평가 기준 (버전)',f'''
 rubric_id varchar(30) PK | 평가 기준 ID (SALE-v2026.12)
 rubric_nm varchar(200) | 이름
@@ -160,7 +161,8 @@ speaker varchar(10) | AGENT / CUST
 start_ms int NULL | 시작(ms)
 end_ms int NULL | 종료(ms)
 text_masked text | 발화 (개인정보 ● 마스킹)
-stt_conf numeric(4,3) NULL | 인식 신뢰도''')
+stt_conf numeric(4,3) NULL | 인식 신뢰도
+syl_rate numeric(4,2) NULL | 발화 속도 (음절/초, 12음절 이상 발화만, V3)''')
 T('tb_stt_job','콜/녹취','STT 엔진 작업',f'''
 stt_job_id varchar(60) PK | 엔진 job ID
 call_id varchar(40) FK=tb_call.call_id | 콜
@@ -176,7 +178,7 @@ job_id varchar(40) PK | 작업 ID
 call_id varchar(40) FK=tb_call.call_id | 콜
 channel varchar(10) | GW / UPLOAD / SEED / LIVE
 priority smallint DEF=5 | 우선순위 (1 청약, 2 고령자, 5 일반)
-status varchar(12) DEF='RECEIVED' | RECEIVED / PROCESSING / DONE / RETRY / FAILED
+status varchar(12) DEF='RECEIVED' | RECEIVED / PROCESSING / DONE / RETRY / HOLD(엔진 미설정 보류) / FAILED
 stage varchar(20) NULL | 현재 단계 (JUDGE / NORMALIZE / STT / MASK / QA / SAVE)
 retry_cnt smallint DEF=0 | 재시도 횟수
 next_run_at timestamptz NULL | 다음 실행 시각
