@@ -55,10 +55,14 @@ public class QaService {
 
     public boolean available() { return llm.client() != null; }
 
-    record Check(String id, String nm, double pts) {}
-    record Item(String id, String nm, String basis, boolean crit, List<Check> checks) {}
+    public record Check(String id, String nm, double pts) {}
+    public record Item(String id, String nm, String basis, boolean crit, List<Check> checks) {}
+    /** 표준 스크립트 구간 (구간명, 안내 내용, 표준 문구) */
+    public record Sec(String t, String d, String x) {}
+    /** 미리 재평가용: 게시 전 초안 기준(이름, 항목, 상품별 스크립트)으로 프롬프트를 만든다 */
+    public record Override(String name, List<Item> items, String scriptNm, String scriptVer, List<Sec> script) {}
 
-    List<Item> rubric(String rubricId) {
+    public List<Item> rubric(String rubricId) {
         Map<String, Item> m = new LinkedHashMap<>();
         jdbc.query("SELECT item_id, item_nm, basis, critical_yn FROM tb_rubric_item WHERE rubric_id = ? ORDER BY seq", rs -> {
             m.put(rs.getString(1), new Item(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4), new ArrayList<>()));
@@ -80,10 +84,27 @@ public class QaService {
      * onlyItem: null = 모든 항목, "" = 항목 없음(요약/고객 정보만), 그 외 = 해당 항목만 (항목별 분할 호출, 작은 자체 LLM용).
      * meta: 요약/고객 프로필/답변/전망 출력 포함 여부
      */
-    public String prompt(String callId, String onlyItem, boolean meta) {
-        Map<String, Object> c = jdbc.queryForMap("SELECT c.call_type, c.cust_age, c.rec_layout, p.prod_nm, p.prod_fact FROM tb_call c LEFT JOIN tb_product p ON p.prod_cd = c.prod_cd WHERE c.call_id = ?", callId);
-        String rid = rubricIdFor((String) c.get("call_type"));
-        String rnm = jdbc.queryForObject("SELECT rubric_nm FROM tb_rubric WHERE rubric_id = ?", String.class, rid);
+    public String prompt(String callId, String onlyItem, boolean meta) { return prompt(callId, onlyItem, meta, null); }
+
+    /** 게시된 표준 스크립트 (청약 콜만, 상품별) */
+    Override activeScript(String prod) {
+        List<Map<String, Object>> s = jdbc.queryForList("SELECT script_id, script_nm, version FROM tb_script WHERE prod_cd = ? ORDER BY valid_from DESC NULLS LAST LIMIT 1", prod);
+        if (s.isEmpty()) return null;
+        List<Sec> sec = jdbc.query("SELECT section_nm, topic, std_text FROM tb_script_section WHERE script_id = ? ORDER BY seq", (rs, i) -> new Sec(rs.getString(1), rs.getString(2), rs.getString(3)), s.get(0).get("script_id"));
+        return new Override(null, null, (String) s.get(0).get("script_nm"), (String) s.get(0).get("version"), sec);
+    }
+
+    static String scriptRef(Override s) {
+        if (s == null || s.script() == null || s.script().isEmpty()) return "";
+        StringBuilder b = new StringBuilder("[표준 스크립트] ").append(s.scriptNm()).append(" (").append(s.scriptVer()).append(") - 상담사가 이 문구와 같은 뜻으로 안내했는지 참고하세요. 글자가 달라도 뜻이 같으면 충족입니다.\n");
+        for (Sec x : s.script()) b.append("- ").append(x.t()).append(" (").append(x.d()).append("): ").append(x.x()).append('\n');
+        return b.append('\n').toString();
+    }
+
+    public String prompt(String callId, String onlyItem, boolean meta, Override ov) {
+        Map<String, Object> c = jdbc.queryForMap("SELECT c.call_type, c.cust_age, c.rec_layout, c.prod_cd, p.prod_nm, p.prod_fact FROM tb_call c LEFT JOIN tb_product p ON p.prod_cd = c.prod_cd WHERE c.call_id = ?", callId);
+        String rid = ov == null ? rubricIdFor((String) c.get("call_type")) : null;
+        String rnm = ov == null ? jdbc.queryForObject("SELECT rubric_nm FROM tb_rubric WHERE rubric_id = ?", String.class, rid) : ov.name();
         List<Map<String, Object>> u = jdbc.queryForList("SELECT seq, speaker, start_ms, text_masked, syl_rate FROM tb_utterance WHERE call_id = ? ORDER BY seq", callId);
         double avg = u.stream().filter(x -> "AGENT".equals(x.get("speaker")) && x.get("syl_rate") != null).mapToDouble(x -> ((Number) x.get("syl_rate")).doubleValue()).average().orElse(0);
         Integer age = c.get("cust_age") == null ? null : ((Number) c.get("cust_age")).intValue();
@@ -96,7 +117,9 @@ public class QaService {
           .append("\n- 상담사 평균 발화 속도: ").append(avg > 0 ? String.format("%.2f", avg) : "측정 불가").append(" 음절/초 (녹취에서 측정)\n\n");
         sb.append("[상품 기준 정보] (AIG 홈페이지 공시 기준)\n").append(Objects.toString(c.get("prod_fact"), "-"))
           .append("\n공통: 전화 청약은 증권 받은 날부터 15일, 청약일부터 30일 이내 철회 가능. 만 65세 이상 고객은 청약일부터 45일 이내 철회 가능. 개인(신용)정보 동의는 수집/이용, 조회, 제공, 민감정보 처리 4개 항목. 마케팅 활용 동의는 선택.\n\n");
-        List<Item> R = new ArrayList<>(rubric(rid));
+        if (!"NONSUB".equals(c.get("call_type")) && c.get("prod_cd") != null)
+            sb.append(scriptRef(ov == null ? activeScript((String) c.get("prod_cd")) : ov));
+        List<Item> R = new ArrayList<>(ov == null ? rubric(rid) : ov.items());
         if (onlyItem != null) R.removeIf(i -> !i.id().equals(onlyItem));
         if (!R.isEmpty()) sb.append("[평가 기준] ").append(rnm).append('\n');
         for (Item i : R) {
@@ -139,6 +162,19 @@ public class QaService {
           .append("\"fut\":{\"kind\":\"청약 콜이면 유지, 미청약 콜이면 계약\",\"lv\":\"high|mid|low\",\"why\":\"근거 한 문장\"}}\n")
           .append("ans는 고객이 실제로 말한 답만 적고 ev에 그 발화 번호를 넣는다. 말하지 않았으면 미확인.\npii에는 전사에 남아 있는 사람 이름, 주소, 계좌 같은 개인정보 원문을 넣는다(없으면 빈 배열).");
         return sb.toString();
+    }
+
+    /** 미리 재평가: 초안 기준으로 실제 LLM 판정 → 점수 계산만 하고 저장하지 않는다 */
+    public double previewScore(String callId, Override ov) throws Exception {
+        if (llm.client() == null) throw new HoldException("LLM 엔진이 설정되지 않았습니다");
+        JsonNode L = parseJson(llm.client().complete(callId, prompt(callId, null, false, ov)));
+        if (!L.path("items").isArray()) throw new IllegalStateException("AI 응답 형식 오류 (items 없음)");
+        double total = 0;
+        for (Item i : ov.items()) {
+            JsonNode y = find(L.path("items"), i.id());
+            for (Check k : i.checks()) { String v = find(y.path("checks"), k.id()).path("v").asText("N"); total += k.pts() * W.getOrDefault(v, 0.0); }
+        }
+        return Math.round(total * 10) / 10.0;
     }
 
     /** LLM 호출 → 검증 → 저장. 반환: 조정 반영 점수 */
