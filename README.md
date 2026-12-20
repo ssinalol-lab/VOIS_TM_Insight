@@ -76,3 +76,15 @@ python3 tools/mock_engines.py 9901 &
 STT_ENGINE=pvo STT_BASE_URL=http://127.0.0.1:9901 LLM_ENGINE=sllm SLLM_URL=http://127.0.0.1:9901 \
   DB_URL=jdbc:postgresql://localhost:5432/vois GW_API_KEY=testkey java -jar backend/target/vois-tm-insight-0.1.0.jar
 ```
+
+## 웹 화면 (React, `frontend/`)
+
+Vite + React 19 + TypeScript. 1차 이관 화면: 로그인(역할 → 센터 → 팀 → 사용자), 검증 대기, 검증(녹취 재생 + 전사 동기화, 체크 포인트별 AI 판정/근거, 평가자 조정 사유 필수, 확정), 내 상담이력, 녹취 파일 분석(업로드 → GW 수신과 같은 큐), 배치 스케줄.
+
+```bash
+cd frontend && npm install
+npm run dev          # http://localhost:5173 , /api 는 localhost:8080 으로 전달
+npm run build        # dist/ → backend/src/main/resources/static 에 복사하면 Spring Boot 한 서버로 서비스
+```
+
+화면용 API: `GET /api/v1/login/options`, `POST /login`, `GET /review-queue`, `GET /calls/{id}`, `POST /calls/{id}/evaluate|adjust|review`, `GET /agents/{id}/calls`, `POST /uploads`, `GET /agents`, `GET /products`.

@@ -115,7 +115,7 @@ public class BatchController {
         return Map.of("jobId", jobId, "status", "RETRY");
     }
 
-    private void admin(String role) { if (!"ADMIN".equalsIgnoreCase(role)) throw new IngestException(403, "시스템 관리자만 변경할 수 있습니다."); }
+    private void admin(String role) { if (!"ADMIN".equalsIgnoreCase(role) && !"SYSADMIN".equalsIgnoreCase(role)) throw new IngestException(403, "시스템 관리자만 변경할 수 있습니다."); }
     private void audit(String user, String role, String action, String target) {
         jdbc.update("INSERT INTO tb_audit_log (user_id, role_cd, action, target) VALUES (?,?,?,?)", user, role, action, target);
     }
